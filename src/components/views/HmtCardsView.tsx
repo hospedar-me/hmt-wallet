@@ -46,7 +46,7 @@ import {
   type HmtLiveCardBrand,
   type HmtLiveCardDetailResponse,
   type HmtLiveCardFunding,
-  type HmtLiveCardLifecycle,
+  type HmtLiveCardTransition,
   type HmtLiveCardResponse,
 } from "../../types/hmt-live";
 import { formatHmtCardNumber } from "../../utils/hmt-wallet.format";
@@ -79,7 +79,9 @@ export const HmtCardsView = ({ onBack }: HmtCardsViewProps) => {
   const [updatingCardId, setUpdatingCardId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const loadCards = useCallback(async () => {
+  const busy = loading || isCreating || !!updatingCardId || !!loadingCardId;
+
+  const loadCards = useCallback(async (notice?: string) => {
     setLoading(true);
     setError(null);
     const result = await actionListHmtCards();
@@ -91,7 +93,8 @@ export const HmtCardsView = ({ onBack }: HmtCardsViewProps) => {
     }
 
     setCards(result.data);
-  }, []);
+    setError(notice ?? null);
+  }, [actionListHmtCards]);
 
   useEffect(() => {
     void loadCards();
@@ -166,18 +169,31 @@ export const HmtCardsView = ({ onBack }: HmtCardsViewProps) => {
 
     setCreatedCard(null);
     setSelectedCard(result.data);
+    const { id, lifecycle, availableTransitions } = result.data;
+    setCards((current) =>
+      current.map((item) =>
+        item.id === id ? { ...item, lifecycle, availableTransitions } : item,
+      ),
+    );
   };
 
   const updateLifecycle = async (
     card: HmtLiveCardResponse,
-    lifecycle: HmtLiveCardLifecycle,
+    lifecycle: HmtLiveCardTransition,
   ) => {
-    if (updatingCardId) return;
+    if (busy || !card.availableTransitions.includes(lifecycle)) return;
 
     setUpdatingCardId(card.id);
     setError(null);
     const result = await actionUpdateHmtCard(card.id, { lifecycle });
     setUpdatingCardId(null);
+
+    if (result.error?.status === 409) {
+      // Discard stale actions even if the follow-up read fails.
+      setCards([]);
+      await loadCards(result.error.message);
+      return;
+    }
 
     if (result.error) {
       setError(result.error.message);
@@ -462,7 +478,7 @@ export const HmtCardsView = ({ onBack }: HmtCardsViewProps) => {
               </Select>
             </div>
             <div className="flex gap-2">
-              <Button disabled={isCreating} onClick={() => void createCard()}>
+              <Button disabled={busy} onClick={() => void createCard()}>
                 {isCreating && <Loader2 className="size-4 animate-spin" />}
                 {translateUi(copyLocale, "HmtCardsView.criarCartao")}
               </Button>
@@ -494,7 +510,7 @@ export const HmtCardsView = ({ onBack }: HmtCardsViewProps) => {
         </div>
       )}
 
-      {!loading && cards.length === 0 && (
+      {!loading && !error && cards.length === 0 && (
         <div className="rounded-3xl border border-dashed border-border px-6 py-12 text-center text-[var(--graphite)]/55">
           <CreditCard className="mx-auto mb-3 size-6" />
           <p className="text-sm">
@@ -507,6 +523,9 @@ export const HmtCardsView = ({ onBack }: HmtCardsViewProps) => {
         <div className="space-y-3">
           {cards.map((card) => {
             const updating = updatingCardId === card.id;
+            const transitions = Array.isArray(card.availableTransitions)
+              ? card.availableTransitions
+              : [];
             return (
               <article
                 key={card.id}
@@ -515,7 +534,7 @@ export const HmtCardsView = ({ onBack }: HmtCardsViewProps) => {
                 <button
                   type="button"
                   className="flex w-full items-start justify-between gap-4 rounded-2xl text-left outline-none transition-colors hover:bg-white/60 focus-visible:ring-2 focus-visible:ring-[var(--champagne)]"
-                  disabled={loadingCardId !== null}
+                  disabled={busy}
                   onClick={() => void openCard(card)}
                   aria-label={translateUi(
                     copyLocale,
@@ -556,11 +575,11 @@ export const HmtCardsView = ({ onBack }: HmtCardsViewProps) => {
                 </button>
 
                 <div className="mt-4 flex flex-wrap gap-2">
-                  {card.lifecycle === "active" && (
+                  {transitions.includes("blocked") && (
                     <Button
                       variant="outline"
                       size="sm"
-                      disabled={updating}
+                      disabled={busy}
                       onClick={() => void updateLifecycle(card, "blocked")}
                     >
                       {updating ? (
@@ -571,11 +590,11 @@ export const HmtCardsView = ({ onBack }: HmtCardsViewProps) => {
                       {translateUi(copyLocale, "HmtCardsView.bloquear")}
                     </Button>
                   )}
-                  {card.lifecycle === "blocked" && (
+                  {transitions.includes("active") && (
                     <Button
                       variant="outline"
                       size="sm"
-                      disabled={updating}
+                      disabled={busy}
                       onClick={() => void updateLifecycle(card, "active")}
                     >
                       {updating ? (
@@ -586,10 +605,10 @@ export const HmtCardsView = ({ onBack }: HmtCardsViewProps) => {
                       {translateUi(copyLocale, "HmtCardsView.reativar")}
                     </Button>
                   )}
-                  {card.lifecycle !== "canceled" && (
+                  {transitions.includes("canceled") && (
                     <AlertDialog>
                       <AlertDialogTrigger asChild>
-                        <Button variant="ghost" size="sm" disabled={updating}>
+                        <Button variant="ghost" size="sm" disabled={busy}>
                           <Ban className="size-4" />
                           {translateUi(
                             copyLocale,
@@ -638,8 +657,13 @@ export const HmtCardsView = ({ onBack }: HmtCardsViewProps) => {
         </div>
       )}
 
-      {!loading && cards.length > 0 && (
-        <Button variant="ghost" size="sm" onClick={() => void loadCards()}>
+      {!loading && (cards.length > 0 || error) && (
+        <Button
+          variant="ghost"
+          size="sm"
+          disabled={busy}
+          onClick={() => void loadCards()}
+        >
           <RefreshCw className="size-4" />
           {translateUi(copyLocale, "HmtCardsView.atualizarCartoes")}
         </Button>

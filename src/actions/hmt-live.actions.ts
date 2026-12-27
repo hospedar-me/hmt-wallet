@@ -8,7 +8,6 @@ import type {
   HmtCreatedLiveCardResponse,
   HmtLiveBalanceResponse,
   HmtLiveCardDetailResponse,
-  HmtLiveCardLifecycle,
   HmtLiveCardResponse,
   HmtLiveEntryResponse,
   HmtLivePayerResponse,
@@ -121,19 +120,6 @@ export function createHmtActions(options: {
     body?.pixCode?.trim()
       ? null
       : validationError<never>("pixCode is required.");
-  const CARD_LIFECYCLES: readonly HmtLiveCardLifecycle[] = [
-    "active",
-    "blocked",
-    "canceled",
-  ];
-  const validateCardUpdate = (
-    body: HmtUpdateLiveCardRequest,
-  ): HmtActionResult<never> | null =>
-    CARD_LIFECYCLES.includes(body.lifecycle)
-      ? null
-      : validationError<never>(
-          "lifecycle must be active, blocked or canceled.",
-        );
   const actionStartHmtOAuth = async ({
     locale,
     returnPath,
@@ -263,11 +249,8 @@ export function createHmtActions(options: {
     const invalidCard = validateCardId(cardId);
     if (invalidCard) return invalidCard;
 
-    const invalidBody = validateCardUpdate(body);
-    if (invalidBody) return invalidBody;
-
     return withHmtClient((client) =>
-      client.updateCard(cardId.trim(), { lifecycle: body.lifecycle }),
+      client.updateCard(cardId.trim(), body),
     );
   };
   const actionLogoutHmt = async (): Promise<HmtActionResult<true>> => {

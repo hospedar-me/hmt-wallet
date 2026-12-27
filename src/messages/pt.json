@@ -117,6 +117,7 @@
   },
   "HmtWalletClient": {},
   "lifecycleLabel": {
+    "expired": "Expirado",
     "active": "Ativo",
     "blocked": "Bloqueado",
     "canceled": "Cancelado"
