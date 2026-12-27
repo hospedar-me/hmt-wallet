@@ -1,5 +1,6 @@
 const logger = console;
 
+import { HMT_LIVE_CARD_TRANSITIONS } from "../types/hmt-live";
 import type {
   HmtCreateLiveCardRequest,
   HmtCreatedLiveCardResponse,
@@ -174,14 +175,23 @@ export const createHmtLiveClient = ({
         body,
       }),
 
-    updateCard: (cardId: string, body: HmtUpdateLiveCardRequest) =>
-      request<HmtLiveCardResponse>(
+    updateCard: async (cardId: string, body: HmtUpdateLiveCardRequest) => {
+      const lifecycle = body?.lifecycle;
+      if (!HMT_LIVE_CARD_TRANSITIONS.includes(lifecycle)) {
+        throw new HmtLiveApiError(400, {
+          code: "invalid_input",
+          message: "lifecycle must be active, blocked or canceled.",
+        });
+      }
+
+      return request<HmtLiveCardResponse>(
         `/v1/me/payer/cards/${encodeURIComponent(cardId)}`,
         {
           method: "PATCH",
-          body,
+          body: { lifecycle },
         },
-      ),
+      );
+    },
   };
 };
 

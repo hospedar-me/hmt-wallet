@@ -61,7 +61,13 @@ export type HmtLivePixPaymentResponse = {
   createdAt: string;
 };
 
-export type HmtLiveCardLifecycle = "active" | "blocked" | "canceled";
+export const HMT_LIVE_CARD_TRANSITIONS = [
+  "active",
+  "blocked",
+  "canceled",
+] as const;
+export type HmtLiveCardTransition = (typeof HMT_LIVE_CARD_TRANSITIONS)[number];
+export type HmtLiveCardLifecycle = HmtLiveCardTransition | "expired";
 
 /**
  * Returned only when a card is created. The HMT backend marks this response
@@ -76,6 +82,7 @@ export type HmtCreatedLiveCardResponse = {
   brand: HmtLiveCardBrand;
   funding: HmtLiveCardFunding;
   lifecycle: HmtLiveCardLifecycle;
+  availableTransitions: HmtLiveCardTransition[];
 };
 
 export type HmtLiveCardResponse = {
@@ -86,6 +93,7 @@ export type HmtLiveCardResponse = {
   expirationMonth: number;
   expirationYear: number;
   lifecycle: HmtLiveCardLifecycle;
+  availableTransitions: HmtLiveCardTransition[];
   createdAt: string;
 };
 
@@ -99,7 +107,7 @@ export type HmtLiveCardDetailResponse = HmtLiveCardResponse & {
 };
 
 export type HmtUpdateLiveCardRequest = {
-  lifecycle: HmtLiveCardLifecycle;
+  lifecycle: HmtLiveCardTransition;
 };
 
 export type HmtOAuthAuthorizationServerMetadata = {
@@ -111,19 +119,6 @@ export type HmtOAuthAuthorizationServerMetadata = {
   grant_types_supported: string[];
   code_challenge_methods_supported: string[];
   token_endpoint_auth_methods_supported: string[];
-};
-
-export type HmtCreateOAuthAuthorizationRequest = {
-  clientId: string;
-  redirectUri: string;
-  state: string;
-  codeChallenge: string;
-  codeChallengeMethod: "S256";
-};
-
-export type HmtOAuthAuthorizationResponse = {
-  redirectUrl: string;
-  expiresAt: string;
 };
 
 export type HmtOAuthTokenResponse = {

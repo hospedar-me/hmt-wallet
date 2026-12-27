@@ -1,7 +1,5 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import type {
-  HmtCreateOAuthAuthorizationRequest,
-  HmtOAuthAuthorizationResponse,
   HmtOAuthAuthorizationServerMetadata,
   HmtOAuthTokenResponse,
 } from "../types/hmt-live";
@@ -60,15 +58,6 @@ export function createHmtAuth(options: {
       isStringArray(value.grant_types_supported) &&
       isStringArray(value.code_challenge_methods_supported) &&
       isStringArray(value.token_endpoint_auth_methods_supported)
-    );
-  };
-  const isAuthorizationResponse = (
-    value: unknown,
-  ): value is HmtOAuthAuthorizationResponse => {
-    if (!isRecord(value)) return false;
-    return (
-      typeof value.redirectUrl === "string" &&
-      typeof value.expiresAt === "string"
     );
   };
   const isTokenResponse = (value: unknown): value is HmtOAuthTokenResponse => {
@@ -227,53 +216,6 @@ export function createHmtAuth(options: {
 
     return url.toString();
   };
-  const createHmtOAuthAuthorization = async (
-    globalAccessToken: string,
-    start: HmtOAuthStart,
-  ): Promise<HmtOAuthAuthorizationResponse> => {
-    const token = globalAccessToken.trim();
-    if (!token) {
-      throw new HmtOAuthError(
-        "Global authentication is required to authorize HMT.",
-      );
-    }
-
-    const metadata = await getHmtOAuthMetadata();
-    const body: HmtCreateOAuthAuthorizationRequest = {
-      clientId: start.clientId,
-      redirectUri: start.redirectUri,
-      state: start.state,
-      codeChallenge: start.codeChallenge,
-      codeChallengeMethod: start.codeChallengeMethod,
-    };
-    const response = await fetch(
-      resolveOAuthBackchannelUrl(metadata.authorization_endpoint),
-      {
-        method: "POST",
-        headers: {
-          Accept: "application/json",
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(body),
-        cache: "no-store",
-      },
-    );
-    const payload = await readJson(response);
-
-    if (!response.ok) {
-      throw new HmtOAuthError(
-        `HMT OAuth authorization failed with status ${response.status}.`,
-        response.status,
-      );
-    }
-
-    if (!isAuthorizationResponse(payload)) {
-      throw new HmtOAuthError("HMT OAuth authorization response is invalid.");
-    }
-
-    return payload;
-  };
   const statesMatch = (expected: string, received: string): boolean => {
     const expectedBuffer = Buffer.from(expected);
     const receivedBuffer = Buffer.from(received);
@@ -360,7 +302,6 @@ export function createHmtAuth(options: {
     getHmtOAuthMetadata,
     createHmtOAuthTransaction,
     createHmtOAuthBridgeUrl,
-    createHmtOAuthAuthorization,
     exchangeHmtOAuthAuthorizationCode,
   };
 }
